@@ -37,7 +37,7 @@ def convbnrelu(in_planes, out_planes, kernel_size, stride=1, groups=1, act=True)
 
 class Yolo_BYOL(nn.Module):
 
-	def __init__(self, resnet, num_classes, pretrained=False, m=0.99):
+	def __init__(self, yolo_student, num_classes, pretrained=False, m=0.99):
 		# TODO fix bn_running_stats
 		self.m = m
 
@@ -45,7 +45,7 @@ class Yolo_BYOL(nn.Module):
 
         # resnet = resnet18(num_classes=10) 学生网络 
         # encoder_q 教师网络
-		self.yolo = yolo
+		self.yolo = yolo_student
 		self.encoder_k = yolov5s(
 			pretrained=pretrained, num_classes=num_classes)
 

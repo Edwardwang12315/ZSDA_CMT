@@ -4,11 +4,14 @@ from torch import nn
 import argparse
 import os
 import time
+import inspect
 from torchvision import transforms
 from torch.utils.tensorboard import SummaryWriter
 from utils.utils import *
 from utils.resnet_BYOL import ResNet_BYOL
+from utils.yolo_BYOL import Yolo_BYOL
 from utils.resnet import resnet18
+from utils.yolo import yolo
 from codan import CODaN
 from tqdm import tqdm
 from torch.backends import cudnn
@@ -38,6 +41,8 @@ parser.add_argument('--noise_intensity', type=float, default=0.025, help='add no
 parser.add_argument('--noise_mode', type=str, default='pixel_patch', help='add noise to input')
 parser.add_argument('--decreasing_lr',default='30,60', type=str, help='decreasing lr at which epoch')
 parser.add_argument('--exp_range', type=str, default='0-0.2')
+
+parser.add_argument('--backbone', default='resnet', type=str, help='Model choosed to work as backbone')
 
 args = parser.parse_args()
 writer = SummaryWriter(os.path.join('checkpoints', args.experiment,'tensorboard'))
@@ -180,12 +185,12 @@ def main():
 	transforms_test = transforms.Compose([transforms.ToTensor(),
 								transforms.Normalize((0.485, 0.456, 0.406),(0.229, 0.224, 0.225)),
         ])
-	rootA = 'data/train' # CODaN training data path
+	rootA = '/home/share/lowdetect/dataset/CODaN/train/' # CODaN training data path
 	train_loader = torch.utils.data.DataLoader(AlignedDataset(
 		rootA, rootA, maxImgNum = 1e5, transform=transforms_train), batch_size=args.batch_size, shuffle=True, pin_memory=True, drop_last=True,num_workers=8)
 
-	test_day_dataset = CODaN(split='test_day',transform=transforms_test)
-	test_night_dataset = CODaN(split='test_night',transform=transforms_test)
+	test_day_dataset = CODaN(root='/home/share/lowdetect/dataset/CODaN/', split='test_day',transform=transforms_test)
+	test_night_dataset = CODaN(root='/home/share/lowdetect/dataset/CODaN/', split='test_night',transform=transforms_test)
 
 	test_night_loader = torch.utils.data.DataLoader(test_night_dataset,
 			num_workers=16,
@@ -198,21 +203,37 @@ def main():
 
 	start_epoch = 0
 	if args.checkpoint is not None:
-		resnet = resnet18(num_classes=10)
+		if args.backbone == 'resnet':
+			backbone = resnet18(num_classes=10)
+		elif args.backbone == 'yolo':
+			backbone = yolo(num_classes=10)
 		state_dict = torch.load(args.checkpoint)
 		if not args.resume:
 			if 'state_dict' in state_dict:
 				state_dict = state_dict['state_dict']
-			resnet.load_state_dict(state_dict, strict=False)
-			model = ResNet_BYOL(num_classes=10, resnet=resnet)
+			backbone.load_state_dict(state_dict, strict=False)
+			if args.backbone == 'resnet':
+				model = ResNet_BYOL(num_classes=10, resnet=backbone)
+			elif args.backbone == 'yolo':
+				model = Yolo_BYOL(num_classes=10, yolo_student=backbone)
 		else:
-			model = ResNet_BYOL(num_classes=10, resnet=resnet)
+			if args.backbone == 'resnet':
+				model = ResNet_BYOL(num_classes=10, resnet=backbone)
+			elif args.backbone == 'yolo':
+				model = Yolo_BYOL(num_classes=10, yolo_student=backbone)
 			model.load_state_dict(state_dict['state_dict'], strict=True)
 			start_epoch = state_dict['epoch']
 		model.cuda()
 	else:
 		assert False
-		
+	
+	# 2025.11.17 15:03 
+	# train.py中resnet部分调用更换为yolo调用
+	print(f'{__file__}:{inspect.currentframe().f_lineno}')
+	print('2025.11.17 15:03')
+	print('到此处 train.py 中 resnet 部分更换为 yolo 大成功')
+	exit()
+
 	model.cuda()
 
 	if args.darkening_model is not None:

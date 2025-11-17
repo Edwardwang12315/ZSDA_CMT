@@ -360,7 +360,7 @@ class Detect(nn.Module):
 
         return x if self.training else (torch.cat(z, 1),) if self.export else (torch.cat(z, 1), x)
 
-    def _make_grid(self, nx=20, ny=20, i=0, torch_1_10=check_version(torch.__version__, "1.10.0")):
+    def _make_grid(self, nx=20, ny=20, i=0, torch_1_10=True):
         """Generates a mesh grid for anchor boxes with optional compatibility for torch versions < 1.10."""
         d = self.anchors[i].device
         t = self.anchors[i].dtype
@@ -412,9 +412,9 @@ class yolov5s(nn.Module):
         self.layer11 = C3(c1=512, c2=512)
 
         self.detect = Detect(nc=num_classes, 
-                             anchors= [[[10,13, 16,30, 33,23], 
+                             anchors= [[10,13, 16,30, 33,23], 
                                         [30,61, 62,45, 59,119], 
-                                        [116,90, 156,198, 373,326]]],
+                                        [116,90, 156,198, 373,326]],
                              ch=[128, 256, 512],)
 
         # if norm_layer is None:
@@ -467,6 +467,7 @@ class yolov5s(nn.Module):
         
         # self.proj_head = proj_head(512 * block.expansion)
 
+    # region 多余方法
     # def _make_layer(self, block, planes, blocks, stride=1, dilate=False):
     #     norm_layer = self._norm_layer
     #     downsample = None
@@ -490,6 +491,7 @@ class yolov5s(nn.Module):
     #                             norm_layer=norm_layer))
 
     #     return nn.Sequential(*layers)
+    # endregion
 
     def _forward_impl(self, x, proj):
 
@@ -616,10 +618,7 @@ class proj_head(nn.Module):
         return x
 
 
-def yolo(pretrained=False, progress=True, **kwargs):
-    model = yolov5s()
-    if pretrained:
-        state_dict = load_state_dict_from_url(model_urls[arch],
-                                              progress=progress)
-        model.load_state_dict(state_dict)
+def yolo(num_classes):
+    model = yolov5s(num_classes)
+    
     return model
