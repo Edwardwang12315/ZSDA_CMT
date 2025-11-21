@@ -20,7 +20,7 @@ pip install -r requirements.txt
 
 # 启动训练
 ```python
-python train.py --data coco.yaml --epochs 300 --weights '' --cfg yolov5s.yaml --batch-size 1
+python train.py --data coco.yaml --epochs 300 --weights 'yolov5s.pt' --cfg yolov5s.yaml --batch-size 1
 ```
 
 # 原先ReadMe
