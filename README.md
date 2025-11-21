@@ -8,7 +8,8 @@
     - [x] ZSDA+Yolo
     - [ ] ZSDA+Yolo+CMT(objective contrast)
 
-
+# 上传记录
+- v1.0 完成ZSDA+yolov5的铺设 准备测试
 
 # 环境配置
 ```python
