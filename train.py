@@ -336,7 +336,8 @@ def train(hyp, opt, device, callbacks):
     # DDP mode
     if cuda and RANK != -1:
         model = smart_DDP(model)
-
+    print(f'{__file__}:{inspect.currentframe().f_lineno}')
+    
     # Model attributes
     nl = de_parallel(model).model[-1].nl  # number of detection layers (to scale hyps)
     print(f'{__file__}:{inspect.currentframe().f_lineno}')
