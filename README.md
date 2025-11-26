@@ -103,7 +103,7 @@ pip install ultralytics
 
 ```bash
 # 克隆 YOLOv5 仓库
-git clone https://github.com/ultralytics/yolov5
+# git clone https://github.com/ultralytics/yolov5
 
 # 导航到克隆的目录
 cd yolov5
