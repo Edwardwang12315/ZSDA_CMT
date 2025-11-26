@@ -106,7 +106,9 @@ class QFocalLoss(nn.Module):
 
 
 class ComputeLoss:
-    """Computes the total loss for YOLOv5 model predictions, including classification, box, and objectness losses."""
+    """Computes the total loss for YOLOv5 model predictions, including classification, box, and objectness losses.
+    p : pred, pred2, feat_q, feat_k, feat_q2, feat_k2
+    """
 
     sort_obj_iou = False
 

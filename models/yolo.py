@@ -18,6 +18,8 @@ from pathlib import Path
 import torch
 import torch.nn as nn
 
+import inspect
+
 FILE = Path(__file__).resolve()
 ROOT = FILE.parents[1]  # YOLOv5 root directory
 if str(ROOT) not in sys.path:
@@ -152,13 +154,13 @@ class Segment(Detect):
 class BaseModel(nn.Module):
     """YOLOv5 base model."""
 
-    def forward(self, x, profile=False, visualize=False):
+    def forward(self, x, proj, profile=False, visualize=False):
         """Executes a single-scale inference or training pass on the YOLOv5 base model, with options for profiling and
         visualization.
         """
-        return self._forward_once(x, profile, visualize)  # single-scale inference, train
+        return self._forward_once(x, proj, profile, visualize)  # single-scale inference, train
 
-    def _forward_once(self, x, profile=False, visualize=False):
+    def _forward_once(self, x, proj, profile=False, visualize=False):
         """Performs a forward pass on the YOLOv5 model, enabling profiling and feature visualization options."""
         y, dt = [], []  # outputs
         for m in self.model:
@@ -167,10 +169,44 @@ class BaseModel(nn.Module):
             if profile:
                 self._profile_one_layer(m, x, dt)
             x = m(x)  # run
-            y.append(x if m.i in self.save else None)  # save output
+            y.append(x if m.i in self.save else None)  # save output !! 这里的index是具体层数 只有 self.save 记录层数有值 其他都为 none
             if visualize:
                 feature_visualization(x, m.type, m.i, save_dir=visualize)
-        return x
+
+        if proj:
+            # print(f'self.save 保存了 {len(self.save)}')
+
+            pyrs_f = [y[17], y[20], y[23]]
+
+            # -------------------------------------------------
+            # y[-1]-torch.Size([16, 512, 20, 20])
+            # y[-2]-torch.Size([16, 256, 40, 40])
+            # y[-3]-torch.Size([16, 128, 80, 80])
+            # pred length is 3
+
+            # print(f'feature pyrs shape is: y[-1]-{(pyrs_f[-1].shape)}, y[-2]-{(pyrs_f[-2].shape)}, y[-3]-{(pyrs_f[-3].shape)}')
+            # print(f'pred length is {len(x)}')
+            # -------------------------------------------------
+
+            # -------------------------------------------------
+            # [bs, na, ny, nx, no]
+            # pred[-1]-torch.Size([16, 3, 20, 20, 85])
+            # pred[-2]-torch.Size([16, 3, 40, 40, 85])
+            # pred[-3]-torch.Size([16, 3, 80, 80, 85])
+
+            # print(f'pred shape is: pred[-1]-{x[-1].shape}, pred[-2]-{x[-2].shape}, pred[-3]-{x[-3].shape}')
+            # print(f'{__file__}:{inspect.currentframe().f_lineno}')
+            # exit()
+            # -------------------------------------------------
+
+            # -------------------------------------------------
+            # 这里应该有根据 pred 的 bbox 切割的 objective region
+            # 将 objective region 对应的特征金字塔转存到 pyrs_f
+            # -------------------------------------------------
+
+            return x, pyrs_f
+        else:
+            return x
 
     def _profile_one_layer(self, m, x, dt):
         """Profiles a single layer's performance by computing GFLOPs, execution time, and parameters."""
@@ -263,11 +299,11 @@ class DetectionModel(BaseModel):
         self.info()
         LOGGER.info("")
 
-    def forward(self, x, augment=False, profile=False, visualize=False):
+    def forward(self, x, proj = False, augment=False, profile=False, visualize=False):
         """Performs single-scale or augmented inference and may include profiling or visualization."""
         if augment:
             return self._forward_augment(x)  # augmented inference, None
-        return self._forward_once(x, profile, visualize)  # single-scale inference, train
+        return self._forward_once(x, proj, profile, visualize)  # single-scale inference, train
 
     def _forward_augment(self, x):
         """Performs augmented inference across different scales and flips, returning combined detections."""
@@ -453,7 +489,11 @@ def parse_model(d, ch):
         np = sum(x.numel() for x in m_.parameters())  # number params
         m_.i, m_.f, m_.type, m_.np = i, f, t, np  # attach index, 'from' index, type, number params
         LOGGER.info(f"{i:>3}{f!s:>18}{n_:>3}{np:10.0f}  {t:<40}{args!s:<30}")  # print
+
+        # 保存所有出现在 from [f] 参数里的层输出---除了[-1] 不用保存 得到后当时就使用了
+        # x % i 用来将负向索引 映射为正向索引
         save.extend(x % i for x in ([f] if isinstance(f, int) else f) if x != -1)  # append to savelist
+        
         layers.append(m_)
         if i == 0:
             ch = []

@@ -107,7 +107,7 @@ GIT_INFO = check_git_info()
 def train(hyp, opt, device, callbacks):
     save_dir, epochs, batch_size, weights, single_cls, \
         evolve, data, cfg, resume, noval, nosave, workers, freeze,\
-             framework, = (
+             framework,BYOL_weight = (
         Path(opt.save_dir),
         opt.epochs,
         opt.batch_size,
@@ -123,6 +123,7 @@ def train(hyp, opt, device, callbacks):
         opt.freeze,
         # ZSDA架构在yolov5代码中实现使用
         opt.framework,
+        opt.BYOL_weight,
     )
     callbacks.run("on_pretrain_routine_start")
 
@@ -202,10 +203,12 @@ def train(hyp, opt, device, callbacks):
 
         # 设计平均教师模型
         if framework == 'zsda':
-            model_st = model
+            model_st = model.to(device)
             model_tc = Model(cfg or ckpt["model"].yaml, ch=3, nc=nc, anchors=hyp.get("anchors")).to(device)  # create
-            model = Yolo_BYOL(model_st=model_st, model_tc=model_tc)
-            print(f"Created Yolo_BYOL model for ZSDA framework")
+            model = Yolo_BYOL(model_st=model_st, model_tc=model_tc).to(device)
+            # print(model)
+            # exit()
+            # print(f"Created Yolo_BYOL model for ZSDA framework")
 
     else:
         print(f'{__file__}:{inspect.currentframe().f_lineno}')
@@ -214,6 +217,7 @@ def train(hyp, opt, device, callbacks):
         model = Model(cfg, ch=3, nc=nc, anchors=hyp.get("anchors")).to(device)  # create
     # 关闭自动精度
     # amp = check_amp(model)  # check AMP
+    amp = False
 
 
     # Freeze backbone=10, first3=0 1 2
@@ -240,7 +244,7 @@ def train(hyp, opt, device, callbacks):
         batch_size = check_train_batch_size(model, imgsz, amp)
         loggers.on_params_update({"batch_size": batch_size})
 
-    print(f'{__file__}:{inspect.currentframe().f_lineno}')
+    # print(f'{__file__}:{inspect.currentframe().f_lineno}')
     # Optimizer
     nbs = 64  # nominal batch size
     accumulate = max(round(nbs / batch_size), 1)  # accumulate loss before optimizing
@@ -260,7 +264,7 @@ def train(hyp, opt, device, callbacks):
 
     # EMA
     ema = ModelEMA(model) if RANK in {-1, 0} else None
-    print(f'{__file__}:{inspect.currentframe().f_lineno}')
+    # print(f'{__file__}:{inspect.currentframe().f_lineno}')
 
     # Resume
     best_fitness, start_epoch = 0.0, 0
@@ -269,7 +273,7 @@ def train(hyp, opt, device, callbacks):
             best_fitness, start_epoch, epochs = smart_resume(ckpt, optimizer, ema, weights, epochs, resume)
         del ckpt, csd
 
-    print(f'{__file__}:{inspect.currentframe().f_lineno}')
+    # print(f'{__file__}:{inspect.currentframe().f_lineno}')
     # DP mode
     if cuda and RANK == -1 and torch.cuda.device_count() > 1:
         LOGGER.warning(
@@ -282,7 +286,7 @@ def train(hyp, opt, device, callbacks):
     if opt.sync_bn and cuda and RANK != -1:
         model = torch.nn.SyncBatchNorm.convert_sync_batchnorm(model).to(device)
         LOGGER.info("Using SyncBatchNorm()")
-    print(f'{__file__}:{inspect.currentframe().f_lineno}')
+    # print(f'{__file__}:{inspect.currentframe().f_lineno}')
     # Trainloader
     train_loader, dataset = create_dataloader(
         train_path,
@@ -302,12 +306,12 @@ def train(hyp, opt, device, callbacks):
         shuffle=True,
         seed=opt.seed,
     )
-    print(f'{__file__}:{inspect.currentframe().f_lineno}')
+    # print(f'{__file__}:{inspect.currentframe().f_lineno}')
     labels = np.concatenate(dataset.labels, 0)
     mlc = int(labels[:, 0].max())  # max label class
     assert mlc < nc, f"Label class {mlc} exceeds nc={nc} in {data}. Possible class labels are 0-{nc - 1}"
 
-    print(f'{__file__}:{inspect.currentframe().f_lineno}')
+    # print(f'{__file__}:{inspect.currentframe().f_lineno}')
     # Process 0
     if RANK in {-1, 0}:
         val_loader = create_dataloader(
@@ -325,22 +329,22 @@ def train(hyp, opt, device, callbacks):
             prefix=colorstr("val: "),
         )[0]
 
-        print(f'{__file__}:{inspect.currentframe().f_lineno}')
+        # print(f'{__file__}:{inspect.currentframe().f_lineno}')
         if not resume:
             if not opt.noautoanchor:
                 check_anchors(dataset, model=model, thr=hyp["anchor_t"], imgsz=imgsz)  # run AutoAnchor
             model.half().float()  # pre-reduce anchor precision
 
         callbacks.run("on_pretrain_routine_end", labels, names)
-    print(f'{__file__}:{inspect.currentframe().f_lineno}')
+    # print(f'{__file__}:{inspect.currentframe().f_lineno}')
     # DDP mode
     if cuda and RANK != -1:
         model = smart_DDP(model)
-    print(f'{__file__}:{inspect.currentframe().f_lineno}')
+    # print(f'{__file__}:{inspect.currentframe().f_lineno}')
     
     # Model attributes
     nl = de_parallel(model).model[-1].nl  # number of detection layers (to scale hyps)
-    print(f'{__file__}:{inspect.currentframe().f_lineno}')
+    # print(f'{__file__}:{inspect.currentframe().f_lineno}')
     hyp["box"] *= 3 / nl  # scale to layers
     hyp["cls"] *= nc / 80 * 3 / nl  # scale to classes and layers
     hyp["obj"] *= (imgsz / 640) ** 2 * 3 / nl  # scale to image size and layers
@@ -369,8 +373,8 @@ def train(hyp, opt, device, callbacks):
         f"Logging results to {colorstr('bold', save_dir)}\n"
         f"Starting training for {epochs} epochs..."
     )
-    print(f'{__file__}:{inspect.currentframe().f_lineno}')
-    exit()
+    # print(f'{__file__}:{inspect.currentframe().f_lineno}')
+    # exit()
     for epoch in range(start_epoch, epochs):  # epoch ------------------------------------------------------------------
         callbacks.run("on_train_epoch_start")
         model.train()
@@ -393,7 +397,9 @@ def train(hyp, opt, device, callbacks):
         if RANK in {-1, 0}:
             pbar = tqdm(pbar, total=nb, bar_format=TQDM_BAR_FORMAT)  # progress bar
         optimizer.zero_grad()
-        for i, (imgs, targets, paths, _) in pbar:  # batch -------------------------------------------------------------
+        
+        for i, (imgs, targets, paths, _) in pbar: 
+            loss = 0
             callbacks.run("on_train_batch_start")
             ni = i + nb * epoch  # number integrated batches (since train start)
             imgs = imgs.to(device, non_blocking=True).float() / 255  # uint8 to float32, 0-255 to 0.0-1.0
@@ -416,21 +422,68 @@ def train(hyp, opt, device, callbacks):
                 if sf != 1:
                     ns = [math.ceil(x * sf / gs) * gs for x in imgs.shape[2:]]  # new shape (stretched to gs-multiple)
                     imgs = nn.functional.interpolate(imgs, size=ns, mode="bilinear", align_corners=False)
-
+            
+            def cal_L_BYOL(feat_qd, feat_kn, feat_qn, feat_kd):
+                # print(f'{__file__}:{inspect.currentframe().f_lineno}')
+                # print(f'feat_qd.shape is {feat_qd.shape}, feat_kn.shape is {feat_kn.shape}')
+                # print(f'feat_qn.shape is {feat_qn.shape}, feat_kd.shape is {feat_kd.shape}')
+                # ------------------------------------------------------------------------- 
+                # BYOL对比损失
+                # ''feat_q * feat_k'' 逐元素相乘 
+                # .sun(dim=1) 按行求和 得到 s = Σ(q_ij * k_ij) -> 向量点积 = |q||k|cosθ (公式) -> 方向一致性
+                # 2 - 2 * s <=> ||q - k||^2 欧氏距离的平方
+                # -------------------------------------------------------------------------
+                L_BYOL = 0
+                L_BYOL += (2 - 2 * (feat_qd * feat_kn).sum(dim=1).mean())
+                L_BYOL += (2 - 2 * (feat_qn * feat_kd).sum(dim=1).mean())
+                L_BYOL *= (0.5 * BYOL_weight)
+                return L_BYOL
+                
             # Forward
             with torch.cuda.amp.autocast(amp):
-                pred = model(imgs)  # forward
-                print(f'{__file__}:{inspect.currentframe().f_lineno} pred len={len(pred)}')
+                # 这里应该添加ISP低光图像合成通道
+
+                if framework == 'zsda':
+                    imgs_dark = imgs
+                    pred_d, pred_n, feat_qd, feat_kn, feat_qn, feat_kd = model(day=imgs, night=imgs_dark, dual=True)
+
+                    # ---------------------------------------------------------------------------------------------------
+                    # 最终检测损失
+                    # loss:一个标量 Tensor，已经加权后的总损失 loss=(Lbox​+Lobj​+Lcls​)×batch_size
+                    # loss_items：长度为 3 的 Tensor，分别是 torch.cat((lbox, lobj, lcls))  # 形状 [3]
+                    loss_d, loss_items_d = compute_loss(pred_d, targets.to(device))  # loss scaled by batch_size
+                    loss_n, loss_items_n = compute_loss(pred_n, targets.to(device))
+                    # ---------------------------------------------------------------------------------------------------
+
+                    loss_BYOL = 0
+                    for i in range(len(feat_qd)):
+                        loss_BYOL += cal_L_BYOL(feat_qd[i], feat_kn[i], feat_qn[i], feat_kd[i])
+    
+                    loss_items = loss_items_d + loss_items_n
+                    loss += loss_BYOL + loss_d + loss_n
+                    
+                    # print(f'{__file__}:{inspect.currentframe().f_lineno}')
+                    # print(f'loss_d = {loss_d.detach().cpu().numpy()} | loss_n = {loss_n.detach().cpu().numpy()}')
+                    # print(f'loss_items_d = {loss_items_d.detach().cpu().numpy()} | loss_items_n = {loss_items_n.detach().cpu().numpy()} ')
+                    # print(f'loss_BYOL = {loss_BYOL.detach().cpu().numpy()}')
+
+                elif framework == 'yolo':
+                    pred_d = model(imgs)  # forward
+                    # 最终检测损失
+                    loss, loss_items = compute_loss(pred_d, targets.to(device))  # loss scaled by batch_size
+                    # print(f'{__file__}:{inspect.currentframe().f_lineno} pred len={len(pred_d)}')
                 
-                loss, loss_items = compute_loss(pred, targets.to(device))  # loss scaled by batch_size
                 if RANK != -1:
                     loss *= WORLD_SIZE  # gradient averaged between devices in DDP mode
                 if opt.quad:
                     loss *= 4.0
 
+            # ---------------------------------------------------------------------------------------------
+            # 反向 / 梯度裁剪 / 优化
             # Backward
+            # print(f'{__file__}:{inspect.currentframe().f_lineno}')
+            # print(f'BP loss = {loss.detach().cpu().numpy()}')
             scaler.scale(loss).backward()
-
             # Optimize - https://pytorch.org/docs/master/notes/amp_examples.html
             if ni - last_opt_step >= accumulate:
                 scaler.unscale_(optimizer)  # unscale gradients
@@ -441,14 +494,16 @@ def train(hyp, opt, device, callbacks):
                 if ema:
                     ema.update(model)
                 last_opt_step = ni
+            # ---------------------------------------------------------------------------------------------
+
 
             # Log
             if RANK in {-1, 0}:
                 mloss = (mloss * i + loss_items) / (i + 1)  # update mean losses
                 mem = f"{torch.cuda.memory_reserved() / 1e9 if torch.cuda.is_available() else 0:.3g}G"  # (GB)
                 pbar.set_description(
-                    ("%11s" * 2 + "%11.4g" * 5)
-                    % (f"{epoch}/{epochs - 1}", mem, *mloss, targets.shape[0], imgs.shape[-1])
+                    ("%11s" * 2 + "%11.4g" * 5) # 格式化模板字符串 11位字符s*2 + 11位通用浮点g*5
+                    % (f"{epoch}/{epochs - 1}", mem, *mloss, targets.shape[0], imgs.shape[-1]) # content *mloss 占3个位
                 )
                 callbacks.run("on_train_batch_end", model, ni, imgs, targets, paths, list(mloss))
                 if callbacks.stop_training:
@@ -463,14 +518,21 @@ def train(hyp, opt, device, callbacks):
             # mAP
             callbacks.run("on_train_epoch_end", epoch=epoch)
             ema.update_attr(model, include=["yaml", "nc", "hyp", "names", "stride", "class_weights"])
+            core = ema.ema if ema else model
+            if framework == 'zsda':
+                val_model = core.yolo
+            elif framework == 'yolo':
+                val_model = core
             final_epoch = (epoch + 1 == epochs) or stopper.possible_stop
             if not noval or final_epoch:  # Calculate mAP
+                # 评估/保存
                 results, maps, _ = validate.run(
                     data_dict,
                     batch_size=batch_size // WORLD_SIZE * 2,
                     imgsz=imgsz,
                     half=amp,
-                    model=ema.ema,
+                    # model=ema.ema,
+                    model = val_model,
                     single_cls=single_cls,
                     dataloader=val_loader,
                     save_dir=save_dir,
@@ -479,7 +541,7 @@ def train(hyp, opt, device, callbacks):
                     compute_loss=compute_loss,
                 )
 
-            # Update best mAP
+            # Update best mAP 早停、best mAP 更新
             fi = fitness(np.array(results).reshape(1, -1))  # weighted combination of [P, R, mAP@.5, mAP@.5-.95]
             stop = stopper(epoch=epoch, fitness=fi)  # early stop check
             if fi > best_fitness:
@@ -606,6 +668,7 @@ def parse_opt(known=False):
 
     # 修改代码的原则--不影响原先代码正常运行
     parser.add_argument("--framework", default='yolo', help="framework to learning")
+    parser.add_argument("--BYOL_weight", type=float, default=1, help="0.5 * args.BYOL_weight as loss_BYOL's weight")
 
     return parser.parse_known_args()[0] if known else parser.parse_args()
 
@@ -630,7 +693,7 @@ def main(opt, callbacks=Callbacks()):
         check_git_status()
         check_requirements(ROOT / "requirements.txt")
 
-    print(f'{__file__}:{inspect.currentframe().f_lineno}')
+    # print(f'{__file__}:{inspect.currentframe().f_lineno}')
     # Resume (from specified or most recent last.pt)
     if opt.resume and not check_comet_resume(opt) and not opt.evolve:
         last = Path(check_file(opt.resume) if isinstance(opt.resume, str) else get_latest_run())

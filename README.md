@@ -6,6 +6,8 @@
   - 平均教师模型搭建
     - [x] 纠结了半天, 果然还是要在yolov5下面改框架,不然权重文件读取存在问题
     - [x] ZSDA+Yolo
+      - [x] 补充测试部分代码
+      - [ ] 比较ZSDA框架下yolo 和 普通yolo 在暗域下的适应性效果
     - [ ] ZSDA+Yolo+CMT(objective contrast)
 
 # 上传记录
@@ -20,7 +22,10 @@ pip install -r requirements.txt
 
 # 启动训练
 ```python
-python train.py --data coco.yaml --epochs 300 --weights 'yolov5s.pt' --cfg yolov5s.yaml --batch-size 1
+python train.py --data coco.yaml --epochs 300 --weights 'yolov5s.pt' --cfg yolov5s.yaml --batch-size 1 --framework zsda
+# 使用多 GPU 分布式数据并行 (DDP) 进行训练
+python -m torch.distributed.run --nproc_per_node 1 train.py --data coco.yaml --weights yolov5s.pt --device 0
+python -m torch.distributed.run --nproc_per_node 1 train.py --data coco.yaml --weights yolov5s.pt --device 0 --framework zsda
 ```
 
 # 原先ReadMe
