@@ -8,12 +8,13 @@
     - [x] ZSDA+Yolo
       - [x] 补充测试部分代码
       - [ ] 比较ZSDA框架下yolo 和 普通yolo 在暗域下的适应性效果
-    - [ ] Yolo+**I**d
+    - [ ] Yolo+IIM
     - [ ] ZSDA+Yolo+CMT(objective contrast)
     - [ ] 
 
 # 上传记录
 - v1.0 完成ZSDA+yolov5的铺设 准备测试
+- 2025.11.27 16:00 上传备份 -branch basedYolov5 git@github.com:Edwardwang12315/ZSDA_CMT.git
 
 # 环境配置
 ```python
