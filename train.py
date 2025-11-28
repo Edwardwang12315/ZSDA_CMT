@@ -24,6 +24,7 @@ import time
 from copy import deepcopy
 from datetime import datetime, timedelta
 from pathlib import Path
+import inspect
 
 try:
     import comet_ml  # must be imported before torch (if installed)
@@ -164,7 +165,7 @@ def train(hyp, opt, device, callbacks):
             hyp = yaml.safe_load(f)  # load hyps dict
     LOGGER.info(colorstr("hyperparameters: ") + ", ".join(f"{k}={v}" for k, v in hyp.items()))
     opt.hyp = hyp.copy()  # for saving hyps to checkpoints
-
+    # print(f'{__file__}:{inspect.currentframe().f_lineno}')
     # Save run settings
     if not evolve:
         yaml_save(save_dir / "hyp.yaml", hyp)
@@ -196,7 +197,7 @@ def train(hyp, opt, device, callbacks):
         data_dict = loggers.remote_dataset
         if resume:  # If resuming runs from remote artifact
             weights, epochs, hyp, batch_size = opt.weights, opt.epochs, opt.hyp, opt.batch_size
-
+    # print(f'{__file__}:{inspect.currentframe().f_lineno}')
     # Config
     plots = not evolve and not opt.noplots  # create plots
     cuda = device.type != "cpu"
@@ -209,12 +210,17 @@ def train(hyp, opt, device, callbacks):
     is_coco = isinstance(val_path, str) and val_path.endswith("coco/val2017.txt")  # COCO dataset
 
     # Model
+    # print(f'{__file__}:{inspect.currentframe().f_lineno}')
     check_suffix(weights, ".pt")  # check weights
     pretrained = weights.endswith(".pt")
+    # print(f'{__file__}:{inspect.currentframe().f_lineno}')
     if pretrained:
+        # print(f'{__file__}:{inspect.currentframe().f_lineno}')
         with torch_distributed_zero_first(LOCAL_RANK):
             weights = attempt_download(weights)  # download if not found locally
+            print(f'{__file__}:{inspect.currentframe().f_lineno}')
         ckpt = torch_load(weights, map_location="cpu")  # load checkpoint to CPU to avoid CUDA memory leak
+        print(f'{__file__}:{inspect.currentframe().f_lineno}')
         model = Model(cfg or ckpt["model"].yaml, ch=3, nc=nc, anchors=hyp.get("anchors")).to(device)  # create
         exclude = ["anchor"] if (cfg or hyp.get("anchors")) and not resume else []  # exclude keys
         csd = ckpt["model"].float().state_dict()  # checkpoint state_dict as FP32
@@ -682,7 +688,7 @@ def main(opt, callbacks=Callbacks()):
         dist.init_process_group(
             backend="nccl" if dist.is_nccl_available() else "gloo", timeout=timedelta(seconds=10800)
         )
-
+    # print(f'{__file__}:{inspect.currentframe().f_lineno}')
     # Train
     if not opt.evolve:
         train(opt.hyp, opt, device, callbacks)

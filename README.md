@@ -1,3 +1,14 @@
+# 2025.11.28
+基于yolo 测试iim模块对低亮度检测效果提升
+- [ ] 做yolo with iim的训练接口
+
+```python
+python -m torch.distributed.run --nproc_per_node 1 train.py --data coco.yaml --cfg "iim.yaml" --weights yolov5s.pt --device 0 --batch-size 1
+# 多卡多任务 防止端口冲撞
+ CUDA_VISIBLE_DEVICES=0 python train.py --data "coco.yaml" --cfg "iim.yaml" --weights "yolov5s.pt" --batch-size 1
+```
+
+
 <div align="center">
   <p>
     <a href="https://www.ultralytics.com/events/yolovision?utm_source=github&utm_medium=org&utm_campaign=yv25_event" target="_blank">
