@@ -5,7 +5,8 @@
 ```python
 python -m torch.distributed.run --nproc_per_node 1 train.py --data coco.yaml --cfg "iim.yaml" --weights yolov5s.pt --device 0 --batch-size 1
 # 多卡多任务 防止端口冲撞
- CUDA_VISIBLE_DEVICES=0 python train.py --data "coco.yaml" --cfg "iim.yaml" --weights "yolov5s.pt" --batch-size 1
+ CUDA_VISIBLE_DEVICES=1 python train.py --data coco.yaml --cfg yolov5s.yaml --weights yolov5s.pt --batch-size 1
+ CUDA_VISIBLE_DEVICES=0 python train.py --data coco.yaml --cfg iim.yaml --weights yolov5s.pt --batch-size 1
 ```
 
 
