@@ -22,6 +22,9 @@ import torch.nn as nn
 from PIL import Image
 from torch.cuda import amp
 
+import torch.nn.functional as F
+import inspect
+
 # Import 'ultralytics' package or install if missing
 try:
     import ultralytics
@@ -160,7 +163,7 @@ class Conv(nn.Module):
     def __init__(self, c1, c2, k=1, s=1, p=None, g=1, d=1, act=True):
         """Initializes a standard convolution layer with optional batch normalization and activation."""
         super().__init__()
-        self.conv = nn.Conv2d(c1, c2, k, s, autopad(k, p, d), groups=g, dilation=d, bias=False)
+        self.conv = nn.Conv2d(c1, c2, k, s, autopad(k, p, d), groups=g, dilation=d, bias=False) # 
         self.bn = nn.BatchNorm2d(c2)
         self.act = self.default_act if act is True else act if isinstance(act, nn.Module) else nn.Identity()
 
@@ -181,27 +184,33 @@ class FSE(nn.Module):
     def __init__(self, c1, c2, k=1, s=1, p=None, g=1, d=1, act=True):
         """Initializes a standard convolution layer with optional batch normalization and activation."""
         super().__init__()
-        self.FE = nn.Sequential(*[nn.Conv2d(c1, c2/2,  k, s, autopad(k, p, d), groups=g, dilation=d, bias=False), 
-                                        nn.BatchNorm2d(c2/2),
+        self.FE = nn.Sequential(*[nn.Conv2d(c1, c2,  k, s, autopad(k, p, d), groups=g, dilation=d, bias=False), 
+                                        nn.BatchNorm2d(c2),
                                         nn.LeakyReLU(),
                                         ])
         self.iim = ReflectedConvolution(8, 5)
         # 两路特征拼在一起 先各自做一遍卷积 可以使用分组卷积
-        self.fuse = nn.Sequential(*[nn.Conv2d(c2, c2, k, s, autopad(k, p, d), groups=2*g, dilation=d, bias=False),
-                                    nn.BatchNorm2d(32),
-                                    nn.LeakyReLU(),])
+        self.fuse = nn.Sequential(*[nn.Conv2d(c2 + 24, c2 + 24, k, 2*s, autopad(k, p, d), groups=2*g, dilation=d, bias=False),
+                                    nn.BatchNorm2d(c2 + 24),
+                                    nn.LeakyReLU(),
+                                    nn.Conv2d(c2 + 24, c2, k, s, autopad(k, p, d), groups=g, dilation=d, bias=False),])
+        self.Gtheta = [0.6, 0.8]
 
     def forward(self, x):
+        # print(f'{__file__}:{inspect.currentframe().f_lineno}')
+        # print(f'x.shape = {x.shape}')
+
         x_gma = torch.pow(x, np.random.uniform(self.Gtheta[0], self.Gtheta[1]))
         x_gma = torch.clamp(x_gma, min=0, max=1)
         
         feat_ii, feat_ii_gma = list(map(self.iim, [x, x_gma]))
-        feats = self.feat_projector(x)
-
+        feats = self.FE(x)
+        # print(f'{__file__}:{inspect.currentframe().f_lineno}')
+        # print(f'feats.shape = {feats.shape} | feat_ii.shape = {feat_ii.shape}')
         feats_ = torch.concat((feats, feat_ii), dim=1)
-        x_out = self.fuse_net(feats_)
+        x_out = self.fuse(feats_)
 
-        return x_out, (feat_ii, feat_ii_gma)
+        return x_out # , (feat_ii, feat_ii_gma)
 
 
 class DWConv(Conv):

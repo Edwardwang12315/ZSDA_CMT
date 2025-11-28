@@ -8,7 +8,7 @@
     - [x] ZSDA+Yolo
       - [x] 补充测试部分代码
       - [ ] 比较ZSDA框架下yolo 和 普通yolo 在暗域下的适应性效果
-    - [ ] Yolo+IIM
+    - [x] Yolo+IIM
     - [ ] ZSDA+Yolo+CMT(objective contrast)
     - [ ] 
 
@@ -29,6 +29,7 @@ python train.py --data coco.yaml --epochs 300 --weights 'yolov5s.pt' --cfg yolov
 # 使用多 GPU 分布式数据并行 (DDP) 进行训练
 python -m torch.distributed.run --nproc_per_node 1 train.py --data coco.yaml --weights yolov5s.pt --device 0
 python -m torch.distributed.run --nproc_per_node 1 train.py --data coco.yaml --weights yolov5s.pt --device 0 --framework zsda
+python -m torch.distributed.run --nproc_per_node 2 train.py --data coco.yaml --cfg "zsda.yaml" --weights yolov5s.pt --device 0,1 --framework zsda --batch-size 24
 ```
 
 # 原先ReadMe
