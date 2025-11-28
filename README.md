@@ -7,10 +7,15 @@
     - [x] 纠结了半天, 果然还是要在yolov5下面改框架,不然权重文件读取存在问题
     - [x] ZSDA+Yolo
       - [x] 补充测试部分代码
-      - [ ] 比较ZSDA框架下yolo 和 普通yolo 在暗域下的适应性效果
+      - [x] 比较ZSDA框架下yolo 和 普通yolo 在暗域下的适应性效果 in yolo-fse branch
     - [x] Yolo+IIM
     - [ ] ZSDA+Yolo+CMT(objective contrast)
-    - [ ] 
+      - [ ] 这里的cmt应该这样得到:
+        - [ ] 1.从preds里取出bbox和anchor
+        - [ ] 2.BYOL处理的特征是不同层级金字塔得到的全部特征
+        - [ ] 3.仿制检测头-detect,得到(bs,3,20,20,xx)矩阵
+        - [ ] 4.根据最终输出bbox的中心点坐标 选出不同分辨率下的网格 返回网格位置特征xx1 xx2 xx3
+        - [ ] 5.使用向量余弦计算xx1和yy1等损失
 
 # 上传记录
 - v1.0 完成ZSDA+yolov5的铺设 准备测试
@@ -30,6 +35,9 @@ python train.py --data coco.yaml --epochs 300 --weights 'yolov5s.pt' --cfg yolov
 python -m torch.distributed.run --nproc_per_node 1 train.py --data coco.yaml --weights yolov5s.pt --device 0
 python -m torch.distributed.run --nproc_per_node 1 train.py --data coco.yaml --weights yolov5s.pt --device 0 --framework zsda
 python -m torch.distributed.run --nproc_per_node 2 train.py --data coco.yaml --cfg "zsda.yaml" --weights yolov5s.pt --device 0,1 --framework zsda --batch-size 24
+
+# 多卡多任务 防止端口冲撞
+CUDA_VISIBLE_DEVICES=1 python train.py --data coco.yaml --cfg "zsda.yaml" --weights yolov5s.pt --framework zsda --batch-size 1
 ```
 
 # 原先ReadMe
