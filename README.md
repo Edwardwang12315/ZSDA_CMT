@@ -9,6 +9,18 @@ python -m torch.distributed.run --nproc_per_node 1 train.py --data coco.yaml --c
  CUDA_VISIBLE_DEVICES=0 python train.py --data coco.yaml --cfg iim.yaml --weights yolov5s.pt --batch-size 1
 ```
 
+# 实验结果
+- yolo 训练正常 22个epoch时map50指标达到54%
+- yolo-iim 修改 用暗域数据集训练
+- 2025.12.1 实验不对 应该用正常域训练 用暗域val
+
+# 2025.11.29
+```bash
+# 0号卡用exdark图像训练yolo
+CUDA_VISIBLE_DEVICES=0 python train.py --data exdark.yaml --cfg yolov5s.yaml --weights yolov5s.pt --batch-size 64
+# 1号卡用exdark图像训练yolo-iim
+CUDA_VISIBLE_DEVICES=1 python train.py --data exdark.yaml --cfg iim.yaml --weights yolov5s.pt --batch-size 24
+```
 
 <div align="center">
   <p>

@@ -218,9 +218,9 @@ def train(hyp, opt, device, callbacks):
         # print(f'{__file__}:{inspect.currentframe().f_lineno}')
         with torch_distributed_zero_first(LOCAL_RANK):
             weights = attempt_download(weights)  # download if not found locally
-            print(f'{__file__}:{inspect.currentframe().f_lineno}')
+            # print(f'{__file__}:{inspect.currentframe().f_lineno}')
         ckpt = torch_load(weights, map_location="cpu")  # load checkpoint to CPU to avoid CUDA memory leak
-        print(f'{__file__}:{inspect.currentframe().f_lineno}')
+        # print(f'{__file__}:{inspect.currentframe().f_lineno}')
         model = Model(cfg or ckpt["model"].yaml, ch=3, nc=nc, anchors=hyp.get("anchors")).to(device)  # create
         exclude = ["anchor"] if (cfg or hyp.get("anchors")) and not resume else []  # exclude keys
         csd = ckpt["model"].float().state_dict()  # checkpoint state_dict as FP32
