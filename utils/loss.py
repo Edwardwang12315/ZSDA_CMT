@@ -257,26 +257,27 @@ class ComputeLoss:
 
         return tcls, tbox, indices, anch
 
-class ObjContrastLoss():
-    def yolo_preds_to_boxes(preds):
-        # preds: list of [num_det, 6] tensors
-        all_boxes = []
-        for img_idx, det in enumerate(preds):
-            if det is None or len(det) == 0:
-                continue
-            boxes = det[:, :4]  # xyxy
-            img_ids = torch.full((boxes.size(0), 1), img_idx, device=boxes.device)
-            all_boxes.append(torch.cat([img_ids, boxes], dim=1))  # [num_det, 5]
+# class ObjContrastLoss():
+#     def yolo_preds_to_boxes(preds):
+#         # preds: list of [num_det, 6] tensors
+#         all_boxes = []
+#         for img_idx, det in enumerate(preds):
+#             if det is None or len(det) == 0:
+#                 continue
+#             boxes = det[:, :4]  # xyxy
+#             img_ids = torch.full((boxes.size(0), 1), img_idx, device=boxes.device)
+#             all_boxes.append(torch.cat([img_ids, boxes], dim=1))  # [num_det, 5]
 
-        return torch.cat(all_boxes, dim=0) if all_boxes else None
+#         return torch.cat(all_boxes, dim=0) if all_boxes else None
     
-    def yolo_preds_to_labels(preds):
-        # 返回每个 box 的类别 id
-        labels = []
-        for det in preds:
-            if det is None or len(det) == 0:
-                continue
-            labels.append(det[:, 5].long())
-        return torch.cat(labels, dim=0) if labels else None
+#     def yolo_preds_to_labels(preds):
+#         # 返回每个 box 的类别 id
+#         labels = []
+#         for det in preds:
+#             if det is None or len(det) == 0:
+#                 continue
+#             labels.append(det[:, 5].long())
+#         return torch.cat(labels, dim=0) if labels else None
     
-    def 
+
+

@@ -37,7 +37,7 @@ python -m torch.distributed.run --nproc_per_node 1 train.py --data coco.yaml --w
 python -m torch.distributed.run --nproc_per_node 2 train.py --data coco.yaml --cfg "zsda.yaml" --weights yolov5s.pt --device 0,1 --framework zsda --batch-size 24
 
 # 多卡多任务 防止端口冲撞
-CUDA_VISIBLE_DEVICES=1 python train.py --data coco.yaml --cfg "zsda.yaml" --weights yolov5s.pt --framework zsda --batch-size 1
+CUDA_VISIBLE_DEVICES=1 python train.py --data coco-exdark.yaml --cfg zsda.yaml --weights yolov5s.pt --framework zsda --batch-size 1
 ```
 
 # 原先ReadMe

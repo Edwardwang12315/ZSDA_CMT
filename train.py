@@ -24,6 +24,7 @@ import time
 from copy import deepcopy
 from datetime import datetime, timedelta
 from pathlib import Path
+import matplotlib.pyplot as plt
 
 try:
     import comet_ml  # must be imported before torch (if installed)
@@ -54,6 +55,7 @@ from models.ZSDA import Yolo_BYOL
 from utils.autoanchor import check_anchors
 from utils.autobatch import check_train_batch_size
 from utils.callbacks import Callbacks
+from utils.DarkISP import Low_Illumination_Degrading
 from utils.dataloaders import create_dataloader
 from utils.downloads import attempt_download, is_url
 from utils.general import (
@@ -127,7 +129,7 @@ def train(hyp, opt, device, callbacks):
     )
     callbacks.run("on_pretrain_routine_start")
 
-    print(f'{__file__}:{inspect.currentframe().f_lineno}')
+    # print(f'{__file__}:{inspect.currentframe().f_lineno}')
 
     # Directories
     w = save_dir / "weights"  # weights dir
@@ -184,7 +186,7 @@ def train(hyp, opt, device, callbacks):
     names = {0: "item"} if single_cls and len(data_dict["names"]) != 1 else data_dict["names"]  # class names
     is_coco = isinstance(val_path, str) and val_path.endswith("coco/val2017.txt")  # COCO dataset
 
-    print(f'{__file__}:{inspect.currentframe().f_lineno}')
+    # print(f'{__file__}:{inspect.currentframe().f_lineno}')
     # Model
     check_suffix(weights, ".pt")  # check weights
     pretrained = weights.endswith(".pt")
@@ -205,7 +207,9 @@ def train(hyp, opt, device, callbacks):
         if framework == 'zsda':
             model_st = model.to(device)
             model_tc = Model(cfg or ckpt["model"].yaml, ch=3, nc=nc, anchors=hyp.get("anchors")).to(device)  # create
-            model = Yolo_BYOL(model_st=model_st, model_tc=model_tc).to(device)
+            # print(f'anchor is {hyp.get("anchors")}')
+            # exit()
+            model = Yolo_BYOL(model_st=model_st, model_tc=model_tc, anchors=model_st.yaml["anchors"]).to(device)
             # print(model)
             # exit()
             # print(f"Created Yolo_BYOL model for ZSDA framework")
@@ -442,9 +446,31 @@ def train(hyp, opt, device, callbacks):
             # Forward
             with torch.cuda.amp.autocast(amp):
                 # 这里应该添加ISP低光图像合成通道
-
                 if framework == 'zsda':
-                    imgs_dark = imgs
+                    imgs_dark = torch.empty_like(imgs)
+                    for i in range(imgs.shape[0]):
+                        imgs_dark[i], _ = Low_Illumination_Degrading(imgs[i])
+                    # -------------------------------------------------------------------
+                    # 检查暗化图像情况
+                    # with torch.no_grad():
+                    #     print( '原图' )
+                    #     image = np.transpose( imgs[ 0 ].detach().cpu().numpy() , (1 , 2 , 0) )  # 调整维度顺序 [C, H, W] → [H, W, C]
+                    #     image = (image * 255).astype( np.uint8 )
+                    #     plt.imshow( image )
+                    #     plt.axis( 'off' )
+                    #     # 保存图像到文件
+                    #     plt.savefig( f'原图.png' , bbox_inches = 'tight' , pad_inches = 0 , dpi = 800 )
+
+                    #     print( '暗化' )
+                    #     image = np.transpose( imgs_dark[ 0 ].detach().cpu().numpy() , (1 , 2 , 0) )  # 调整维度顺序 [C, H, W] → [H, W, C]
+                    #     image = (image * 255).astype( np.uint8 )
+                    #     plt.imshow( image )
+                    #     plt.axis( 'off' )
+                    #     # 保存图像到文件
+                    #     plt.savefig( f'暗化.png' , bbox_inches = 'tight' , pad_inches = 0 , dpi = 800 )
+                    #     exit()
+                    # -------------------------------------------------------------------
+                    
                     pred_d, pred_n, feat_qd, feat_kn, feat_qn, feat_kd = model(day=imgs, night=imgs_dark, dual=True)
 
                     # ---------------------------------------------------------------------------------------------------

@@ -37,11 +37,13 @@ def convbnrelu(in_planes, out_planes, kernel_size, stride=1, groups=1, act=True)
 
 class Yolo_BYOL(nn.Module):
 
-    def __init__(self, model_st, model_tc, m=0.99):
+    def __init__(self, model_st, model_tc, anchors=None, m=0.99):
         # TODO fix bn_running_stats
         self.m = m
         super().__init__()
 
+        # print(f'anchor is {anchors}')
+        # exit()
         self.yolo = model_st
         self.encoder_k = model_tc
 
@@ -57,9 +59,9 @@ class Yolo_BYOL(nn.Module):
         # 按 bbox 抽取特征 再进行空间与类别预测
         # 这是后话 先按照q和k的设计 调整好通道参数
 
-        self.head_q = proj_det()
-        self.head_k = proj_det()
-        self.pred = pred_det() # 作者强调了该 “预测器” 非常重要
+        self.head_q = proj_det(in_channels=model_st.model[-1].inch, anchors=anchors)
+        self.head_k = proj_det(in_channels=model_st.model[-1].inch, anchors=anchors)
+        self.pred = pred_det(in_channels=self.head_q.outch, anchors=anchors) # 作者强调了该 “预测器” 非常重要
 
         for param_k in self.encoder_k.parameters():
             param_k.requires_grad = False  # not update by gradient
@@ -130,14 +132,29 @@ class Yolo_BYOL(nn.Module):
             # 学生端对两种亮度图像处理
             pred_d, feat_d = self.yolo(day, proj=True)
             pred_n, feat_n = self.yolo(night, proj=True)
+            # ---------------------------------
+            # 调试有无错误
+            # print(f'{__file__}:{inspect.currentframe().f_lineno}')
+            # print('len(feat_d) =', len(feat_d))
+            # for i, f in enumerate(feat_d):
+            #     print(f'feat_d[{i}].shape =', f.shape)
+            # ---------------------------------
+
             # 输入 x
             feat_qd = self.pred(self.head_q(feat_d))
             feat_qd = [nn.functional.normalize(feat_qd[i], dim=1) for i in range(len(feat_qd))]
-            # for i in range(len(feat_q)):
-            #     print(f'feat_q shape is {feat_q[i].shape}')
+            
             # 输入 y
             feat_qn = self.pred(self.head_q(feat_n))
             feat_qn = [nn.functional.normalize(feat_qn[i], dim=1) for i in range(len(feat_qn))]
+
+            # ---------------------------------
+            # 调试有无错误
+            # print(f'{__file__}:{inspect.currentframe().f_lineno}')
+            # print('len(feat_qd) =', len(feat_qd))
+            # for i, f in enumerate(feat_qd):
+            #     print(f'feat_qd[{i}].shape =', f.shape)
+            # ---------------------------------
             # ---------------------------------------------------------------------------------
 
 
@@ -151,6 +168,14 @@ class Yolo_BYOL(nn.Module):
             with torch.no_grad():
                 feat_kn = self.head_k(self.encoder_k(night, proj=True)[1])
                 feat_kn = [nn.functional.normalize(feat_kn[i], dim=1) for i in range(len(feat_kn))]
+                
+            # ---------------------------------
+            # 调试有无错误
+            # print(f'{__file__}:{inspect.currentframe().f_lineno}')
+            # print('len(feat_kd) =', len(feat_kd))
+            # for i, f in enumerate(feat_kd):
+            #     print(f'feat_kd[{i}].shape =', f.shape)
+            # ---------------------------------
             # ---------------------------------------------------------------------------------
             
             if dual: # 必执行这部分
@@ -227,17 +252,16 @@ class pred_head(nn.Module):
         return x
 
 class proj_det(nn.Module):
-    def __init__(self, in_channels=[128, 256, 512], anchors=[
-                                                             [10,13, 16,30, 33,23], 
-                                                             [30,61, 62,45, 59,119], 
-                                                             [116,90, 156,198, 373,326]],):
+    def __init__(self, in_channels=[], anchors=None,):
         super().__init__()
 
+        # print(f'in_channels = {in_channels}')
         self.nl = len(anchors)  # number of detection layers 金字塔层数
         self.na = len(anchors[0]) // 2  # number of anchors 3
         self.nd = 128 # 指定的编码输出数
+        self.outch = self.nd * self.na
         # in_c, out_c, kernel_size
-        self.m = nn.ModuleList(nn.Conv2d(x, self.nd * self.na, 1) for x in in_channels)  
+        self.m = nn.ModuleList(nn.Conv2d(x, self.outch, 1) for x in in_channels)  
         # in_channels 中为每层输入特征的 通道数 [128, 256, 512]
 
     def forward(self, x,):
@@ -251,20 +275,12 @@ class proj_det(nn.Module):
         return x # (B, na*nd, Hi, Wi)
 
 class pred_det(nn.Module):
-    def __init__(self, anchors=[
-                                [10,13, 16,30, 33,23], 
-                                [30,61, 62,45, 59,119], 
-                                [116,90, 156,198, 373,326]],):
+    def __init__(self, in_channels, anchors=None,):
         super().__init__()
 
         self.nl = len(anchors)  # number of detection layers 金字塔层数
-        self.na = len(anchors[0]) // 2  # number of anchors 3
-        self.nd = 128 # 指定的编码输出数
-        self.out_channels = self.nd * len(anchors[0]) // 2 # 输出通道数
-        in_channels = [self.out_channels, self.out_channels, self.out_channels]
-        
         # in_c, out_c, kernel_size
-        self.m = nn.ModuleList(nn.Conv2d(x, self.nd * self.na, 1) for x in in_channels)
+        self.m = nn.ModuleList(nn.Conv2d(in_channels, in_channels, 1) for _ in range(self.nl))
 
     def forward(self, x,):
         # print(f'input pred_det shape is: pred[-1]-{x[-1].shape}, pred[-2]-{x[-2].shape}, pred[-3]-{x[-3].shape}')
