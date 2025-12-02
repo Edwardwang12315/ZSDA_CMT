@@ -9,6 +9,7 @@
       - [x] 补充测试部分代码
       - [x] 比较ZSDA框架下yolo 和 普通yolo 在暗域下的适应性效果 in yolo-fse branch
     - [x] Yolo+IIM
+    - [ ] Yolo+IIM+ZSDA 正在实验
     - [ ] ZSDA+Yolo+CMT(objective contrast)
       - [ ] 这里的cmt应该这样得到:
         - [ ] 1.从preds里取出bbox和anchor
@@ -37,7 +38,7 @@ python -m torch.distributed.run --nproc_per_node 1 train.py --data coco.yaml --w
 python -m torch.distributed.run --nproc_per_node 2 train.py --data coco.yaml --cfg "zsda.yaml" --weights yolov5s.pt --device 0,1 --framework zsda --batch-size 24
 
 # 多卡多任务 防止端口冲撞
-CUDA_VISIBLE_DEVICES=1 python train.py --data coco-exdark.yaml --cfg zsda.yaml --weights yolov5s.pt --framework zsda --batch-size 1
+CUDA_VISIBLE_DEVICES=1 python train.py --data coco-exdark.yaml --cfg zsda.yaml --weights yolov5s.pt --framework zsda --batch-size 12
 ```
 
 # 原先ReadMe
