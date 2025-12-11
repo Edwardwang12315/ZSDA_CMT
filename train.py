@@ -471,8 +471,16 @@ def train(hyp, opt, device, callbacks):
                     #     exit()
                     # -------------------------------------------------------------------
                     
-                    pred_d, pred_n, feat_qd, feat_kn, feat_qn, feat_kd = model(day=imgs, night=imgs_dark, dual=True)
+                    # def ObjContrastLoss(pred_d, pred_n, feat_qd, feat_kn, feat_qn, feat_kd):
+                    #     print(f'{__file__}:{inspect.currentframe().f_lineno}')
+                    #     for i in range(len(pred_d)):
+                    #         print(f'pred[{i}] shape is {pred_d[i].shape}')
+                    #         print(f'feat_q[{i}] shape is {feat_qd[i].shape}')
+                    #         print(f'feat_k[{i}] shape is {feat_kn[i].shape}')
+                    #     exit()
 
+                    (pred_d, pred_n, feat_qd, feat_kn, feat_qn, feat_kd) = model(day=imgs, night=imgs_dark, dual=True)
+                    # loss_CMT = ObjContrastLoss(pred_d, pred_n, feat_qd, feat_kn, feat_qn, feat_kd)
                     # ---------------------------------------------------------------------------------------------------
                     # 最终检测损失
                     # loss:一个标量 Tensor，已经加权后的总损失 loss=(Lbox​+Lobj​+Lcls​)×batch_size
@@ -483,6 +491,7 @@ def train(hyp, opt, device, callbacks):
 
                     loss_BYOL = 0
                     for i in range(len(feat_qd)):
+                        print(f'feat_qd[{i}] : {feat_qd[i].shape}')
                         loss_BYOL += cal_L_BYOL(feat_qd[i], feat_kn[i], feat_qn[i], feat_kd[i])
     
                     loss_items = loss_items_d + loss_items_n

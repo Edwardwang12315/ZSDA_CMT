@@ -3,7 +3,7 @@
 
 import torch
 import torch.nn as nn
-
+import inspect
 from utils.metrics import bbox_iou
 from utils.torch_utils import de_parallel
 
@@ -145,32 +145,43 @@ class ComputeLoss:
         lcls = torch.zeros(1, device=self.device)  # class loss
         lbox = torch.zeros(1, device=self.device)  # box loss
         lobj = torch.zeros(1, device=self.device)  # object loss
-        tcls, tbox, indices, anchors = self.build_targets(p, targets)  # targets
+        # -------------------------------------------------------------
+        # targets 原始是 (nt, 6)：nt指图像中目标数量,6个信息(image_idx, class_idx, x, y, w, h)
+        # pred 原始为 nl * (bs, na, hi, wi, no)
+        # print(f'{__file__}:{inspect.currentframe().f_lineno}')
+        # print(f'target.shape = {targets.shape}')
+        # for i in range(len(p)):
+        #     print(f'pred[{i}].shape = {p[i].shape}')
+        # exit()
+        # -------------------------------------------------------------
 
+        # 目标类别tcls(nt,1) 目标形状tbox(nt,4) 目标所在索引indices(bs,na,gj,gi) anchor尺寸(nt,2)
+        tcls, tbox, indices, anchors = self.build_targets(p, targets)  # targets
+        
         # Losses
         for i, pi in enumerate(p):  # layer index, layer predictions
             b, a, gj, gi = indices[i]  # image, anchor, gridy, gridx
             tobj = torch.zeros(pi.shape[:4], dtype=pi.dtype, device=self.device)  # target obj
 
-            if n := b.shape[0]:
+            if n := b.shape[0]: # b表示本次输出目标所在图像id shape[0]<=>len(b) 如果这一层有正样本 即id长度非0
                 # pxy, pwh, _, pcls = pi[b, a, gj, gi].tensor_split((2, 4, 5), dim=1)  # faster, requires torch 1.8.0
                 pxy, pwh, _, pcls = pi[b, a, gj, gi].split((2, 2, 1, self.nc), 1)  # target-subset of predictions
 
-                # Regression
-                pxy = pxy.sigmoid() * 2 - 0.5
-                pwh = (pwh.sigmoid() * 2) ** 2 * anchors[i]
-                pbox = torch.cat((pxy, pwh), 1)  # predicted box
-                iou = bbox_iou(pbox, tbox[i], CIoU=True).squeeze()  # iou(prediction, target)
+                # Regression 输出绝对坐标->计算iou
+                pxy = pxy.sigmoid() * 2 - 0.5 # pxy逐grid列举
+                pwh = (pwh.sigmoid() * 2) ** 2 * anchors[i] # 基于当前目标适配的anchors
+                pbox = torch.cat((pxy, pwh), 1)  # predicted bbox info 
+                iou = bbox_iou(pbox, tbox[i], CIoU=True).squeeze()  # iou(prediction[gj, gi], target[gj, gi]) 
                 lbox += (1.0 - iou).mean()  # iou loss
 
                 # Objectness
                 iou = iou.detach().clamp(0).type(tobj.dtype)
-                if self.sort_obj_iou:
+                if self.sort_obj_iou: # 按 iou 排序，调节正样本优先级
                     j = iou.argsort()
                     b, a, gj, gi, iou = b[j], a[j], gj[j], gi[j], iou[j]
                 if self.gr < 1:
                     iou = (1.0 - self.gr) + self.gr * iou
-                tobj[b, a, gj, gi] = iou  # iou ratio
+                tobj[b, a, gj, gi] = iou  # 保证正样本位置写入
 
                 # Classification
                 if self.nc > 1:  # cls loss (only if multiple classes)
@@ -195,6 +206,7 @@ class ComputeLoss:
     def build_targets(self, p, targets):
         """Prepares model targets from input targets (image,class,x,y,w,h) for loss computation, returning class, box,
         indices, and anchors.
+        归一的gt还原为实际大小 再根据实际gt大小寻找比例合适的anchor作为基准 最后基于anchor归一化作为label
         """
         na, nt = self.na, targets.shape[0]  # number of anchors, targets
         tcls, tbox, indices, anch = [], [], [], []
@@ -257,27 +269,32 @@ class ComputeLoss:
 
         return tcls, tbox, indices, anch
 
-# class ObjContrastLoss():
-#     def yolo_preds_to_boxes(preds):
-#         # preds: list of [num_det, 6] tensors
-#         all_boxes = []
-#         for img_idx, det in enumerate(preds):
-#             if det is None or len(det) == 0:
-#                 continue
-#             boxes = det[:, :4]  # xyxy
-#             img_ids = torch.full((boxes.size(0), 1), img_idx, device=boxes.device)
-#             all_boxes.append(torch.cat([img_ids, boxes], dim=1))  # [num_det, 5]
+def ObjContrastLoss(pred_d, pred_n, feat_qd, feat_kn, feat_qn, feat_kd):
+    print(f'{__file__}:{inspect.currentframe().f_lineno}')
+    print(f'pred shape is {pred_d.shape}')
+    print(f'feat_q shape is {feat_qd.shape}')
+    print(f'feat_k shape is {feat_kn.shape}')
+    exit()
+    def yolo_preds_to_boxes(preds):
+        # preds: list of [num_det, 6] tensors
+        all_boxes = []
+        for img_idx, det in enumerate(preds):
+            if det is None or len(det) == 0:
+                continue
+            boxes = det[:, :4]  # xyxy
+            img_ids = torch.full((boxes.size(0), 1), img_idx, device=boxes.device)
+            all_boxes.append(torch.cat([img_ids, boxes], dim=1))  # [num_det, 5]
 
-#         return torch.cat(all_boxes, dim=0) if all_boxes else None
+        return torch.cat(all_boxes, dim=0) if all_boxes else None
     
-#     def yolo_preds_to_labels(preds):
-#         # 返回每个 box 的类别 id
-#         labels = []
-#         for det in preds:
-#             if det is None or len(det) == 0:
-#                 continue
-#             labels.append(det[:, 5].long())
-#         return torch.cat(labels, dim=0) if labels else None
+    def yolo_preds_to_labels(preds):
+        # 返回每个 box 的类别 id
+        labels = []
+        for det in preds:
+            if det is None or len(det) == 0:
+                continue
+            labels.append(det[:, 5].long())
+        return torch.cat(labels, dim=0) if labels else None
     
 
 

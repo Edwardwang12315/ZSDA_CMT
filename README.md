@@ -9,13 +9,15 @@
       - [x] 补充测试部分代码
       - [x] 比较ZSDA框架下yolo 和 普通yolo 在暗域下的适应性效果 in yolo-fse branch
     - [x] Yolo+IIM
-    - [ ] Yolo+IIM+ZSDA 正在实验
+    - [ ] Yolo+IIM+ZSDA 
+      - [ ] 微调代码结构 一边修改一边实验
     - [ ] ZSDA+Yolo+CMT(objective contrast)
       - [ ] 这里的cmt应该这样得到:
-        - [ ] 1.从preds里取出bbox和anchor
-        - [ ] 2.BYOL处理的特征是不同层级金字塔得到的全部特征
-        - [ ] 3.仿制检测头-detect,得到(bs,3,20,20,xx)矩阵
-        - [ ] 4.根据最终输出bbox的中心点坐标 选出不同分辨率下的网格 返回网格位置特征xx1 xx2 xx3
+        - [x] 1.从preds里取出bbox和anchor
+        - [x] 2.BYOL处理的特征是不同层级金字塔得到的全部特征 (B, na*nd, Hi, Wi)
+        - [x] 3.仿制检测头-detect,得到(bs,na,20,20,nd)矩阵
+        - [x] 4.根据最终输出bbox的中心点坐标 选出不同分辨率下的网格
+        - [ ]  返回网格位置特征xx1 xx2 xx3
         - [ ] 5.使用向量余弦计算xx1和yy1等损失
 
 # 上传记录
