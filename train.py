@@ -491,7 +491,7 @@ def train(hyp, opt, device, callbacks):
 
                     loss_BYOL = 0
                     for i in range(len(feat_qd)):
-                        print(f'feat_qd[{i}] : {feat_qd[i].shape}')
+                        # print(f'feat_qd[{i}] : {feat_qd[i].shape}')
                         loss_BYOL += cal_L_BYOL(feat_qd[i], feat_kn[i], feat_qn[i], feat_kd[i])
     
                     loss_items = loss_items_d + loss_items_n
